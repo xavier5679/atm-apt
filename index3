@@ -1,0 +1,207 @@
+import React, { useState, useEffect } from 'react';
+import { DollarSign } from 'lucide-react';
+import * as Tone from 'tone';
+
+export default function ATMApp() {
+  const [screen, setScreen] = useState('login');
+  const [balance, setBalance] = useState(6000);
+  const [cardInput, setCardInput] = useState('');
+  const [pinInput, setPinInput] = useState('');
+  const [message, setMessage] = useState('');
+  const [activeCard, setActiveCard] = useState(null);
+  const [amount, setAmount] = useState('');
+  const [showContinue, setShowContinue] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState(20);
+
+  const cards = {
+    '1234432156788765': '4321',
+    '5678876590100190': '8765'
+  };
+
+  useEffect(() => {
+    if (screen === 'menu') {
+      const timer = setTimeout(() => {
+        setShowContinue(true);
+        setTimerSeconds(20);
+      }, 20000);
+      return () => clearTimeout(timer);
+    }
+  }, [screen]);
+
+  useEffect(() => {
+    if (showContinue) {
+      const interval = setInterval(() => {
+        setTimerSeconds(p => {
+          if (p <= 1) {
+            clearInterval(interval);
+            setShowContinue(false);
+            logout();
+            return 20;
+          }
+          return p - 1;
+        });
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [showContinue]);
+
+  const login = () => {
+    const card = cardInput.trim();
+    if (cards[card]) {
+      setActiveCard(card);
+      setMessage('');
+      setCardInput('');
+      setScreen('pin');
+    } else {
+      setMessage('Invalid card');
+    }
+  };
+
+  const verifyPin = () => {
+    if (pinInput === cards[activeCard]) {
+      setMessage('');
+      setPinInput('');
+      setScreen('menu');
+    } else {
+      setMessage('Invalid PIN');
+      setPinInput('');
+    }
+  };
+
+  const playSound = async (text) => {
+    await Tone.start();
+    const synth = new Tone.Synth().toDestination();
+    const now = Tone.now();
+    synth.triggerAttackRelease('C4', '0.1', now);
+    synth.triggerAttackRelease('E4', '0.1', now + 0.15);
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const handleContinueYes = () => {
+    setShowContinue(false);
+    setScreen('menu');
+  };
+
+  const handleContinueNo = () => {
+    setShowContinue(false);
+    logout();
+  };
+
+  const withdraw = () => {
+    const amt = parseFloat(amount);
+    if (amt > 0 && amt <= balance) {
+      setBalance(balance - amt);
+      setMessage(`Withdrew $${amt}`);
+      setAmount('');
+      playSound(`You have withdrawn ${amt} dollars`);
+      setTimeout(() => setScreen('menu'), 2500);
+    } else {
+      setMessage('Invalid amount');
+    }
+  };
+
+  const deposit = () => {
+    const amt = parseFloat(amount);
+    if (amt > 0) {
+      setBalance(balance + amt);
+      setMessage(`Deposited $${amt}`);
+      setAmount('');
+      playSound(`You have deposited ${amt} dollars`);
+      setTimeout(() => setScreen('menu'), 2500);
+    } else {
+      setMessage('Invalid amount');
+    }
+  };
+
+  const logout = () => {
+    setScreen('login');
+    setCardInput('');
+    setPinInput('');
+    setAmount('');
+    setMessage('');
+    setActiveCard(null);
+    setShowContinue(false);
+    setTimerSeconds(20);
+  };
+
+  return (
+    <div className="min-h-screen bg-blue-900 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm p-8">
+
+        {showContinue && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-xl shadow-2xl p-8 max-w-sm">
+              <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">Do you want to continue?</h2>
+              <div className="flex gap-4">
+                <button onClick={handleContinueYes} className="flex-1 bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">Yes</button>
+                <button onClick={handleContinueNo} className="flex-1 bg-red-600 text-white py-3 rounded-lg font-bold hover:bg-red-700">No</button>
+              </div>
+              <p className="text-sm text-gray-600 text-center mt-4">Returns to home screen in {timerSeconds} seconds</p>
+            </div>
+          </div>
+        )}
+
+        {screen === 'login' && (
+          <div>
+            <div className="text-center mb-8">
+              <DollarSign className="w-16 h-16 text-blue-600 mx-auto mb-4" />
+              <h1 className="text-3xl font-bold text-gray-800">ATM</h1>
+            </div>
+            <div className="mb-6">
+              <label className="block text-sm font-bold text-gray-700 mb-2">Card Number</label>
+              <input type="text" value={cardInput} onChange={(e) => setCardInput(e.target.value)} placeholder="Enter card number" className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500" />
+            </div>
+            <button onClick={login} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700">Login</button>
+            {message && <p className="text-red-500 text-sm mt-4 text-center">{message}</p>}
+          </div>
+        )}
+
+        {screen === 'pin' && (
+          <div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">Enter PIN</h2>
+            <input type="password" value={pinInput} onChange={(e) => setPinInput(e.target.value)} placeholder="Enter PIN" maxLength="4" className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 mb-6 text-center text-2xl tracking-widest" />
+            <button onClick={verifyPin} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 mb-3">Verify</button>
+            <button onClick={() => { setScreen('login'); setPinInput(''); }} className="w-full bg-gray-500 text-white py-3 rounded-lg font-bold hover:bg-gray-600">Cancel</button>
+            {message && <p className="text-red-500 text-sm mt-4 text-center">{message}</p>}
+          </div>
+        )}
+
+        {screen === 'menu' && (
+          <div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-4">Welcome</h2>
+            <div className="bg-green-50 p-4 rounded-lg mb-6 text-center">
+              <p className="text-gray-600 mb-1">Balance</p>
+              <p className="text-4xl font-bold text-green-600">${balance.toFixed(2)}</p>
+            </div>
+            <button onClick={() => setScreen('withdraw')} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 mb-3">Withdraw</button>
+            <button onClick={() => setScreen('deposit')} className="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 mb-3">Deposit</button>
+            <button onClick={logout} className="w-full bg-gray-500 text-white py-3 rounded-lg font-bold hover:bg-gray-600">Logout</button>
+          </div>
+        )}
+
+        {screen === 'withdraw' && (
+          <div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-6">Withdraw</h2>
+            <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter amount" className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 mb-6" />
+            <button onClick={withdraw} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 mb-3">Confirm</button>
+            <button onClick={() => setScreen('menu')} className="w-full bg-gray-500 text-white py-3 rounded-lg font-bold hover:bg-gray-600">Back</button>
+            {message && <p className="text-green-600 text-sm mt-4 text-center font-bold">{message}</p>}
+          </div>
+        )}
+
+        {screen === 'deposit' && (
+          <div>
+            <h2 className="text-2xl font-bold text-gray-800 mb-6">Deposit</h2>
+            <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter amount" className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 mb-6" />
+            <button onClick={deposit} className="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 mb-3">Confirm</button>
+            <button onClick={() => setScreen('menu')} className="w-full bg-gray-500 text-white py-3 rounded-lg font-bold hover:bg-gray-600">Back</button>
+            {message && <p className="text-green-600 text-sm mt-4 text-center font-bold">{message}</p>}
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
